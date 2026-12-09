@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "CNCT Quiz 2026/27",
-  "short_name": "CNCT Quiz",
+  "name": "Quiz prep CNCT",
+  "short_name": "Quiz prep CNCT",
   "description": "Practice quizzes and exam simulations for Computer Networks and Cloud Technologies (PoliTo, 2026/27).",
   "lang": "en",
   "start_url": "./",

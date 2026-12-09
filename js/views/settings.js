@@ -40,7 +40,7 @@ function importFile(file) {
     let json;
     try { json = JSON.parse(text); } catch (e) { ui.toast('Invalid file: it is not JSON.'); return; }
     const incoming = store.parseExport(json);
-    if (!incoming) { ui.toast('This file does not contain CNCT Quiz progress.'); return; }
+    if (!incoming) { ui.toast('This file does not contain Quiz prep CNCT progress.'); return; }
     const added = store.merge(incoming);
     ui.toast(`Import done: ${added} attempts added.`);
     renderPage();
