@@ -10,7 +10,7 @@ Multiple-choice practice for the written exam of Computer Networks and Cloud Tec
 
 ## Run locally
 
-No build step and no dependencies: open `index.html` in a browser.
+No build step and no dependencies. Serve the folder, for example with `python3 -m http.server`, and open http://localhost:8000/.
 
 ## License
 

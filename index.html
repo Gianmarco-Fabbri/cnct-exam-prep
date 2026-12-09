@@ -27,21 +27,13 @@
 <div id="modal" class="modal" hidden></div>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 <input type="file" id="import-file" accept="application/json,.json" hidden>
-<!-- Classic scripts (not ES modules) so that the site also works when index.html is opened from disk.
-     Each file adds one module to window.CNCT; the order matters only for app.js, which starts everything. -->
-<script src="js/util.js"></script>
-<script src="js/store.js"></script>
-<script src="js/data.js"></script>
-<script src="js/progress.js"></script>
-<script src="js/icons.js"></script>
-<script src="js/ui.js"></script>
-<script src="js/mock-exam.js"></script>
-<script src="js/views/home.js"></script>
-<script src="js/views/practice.js"></script>
-<script src="js/views/exam.js"></script>
-<script src="js/views/data.js"></script>
-<script src="js/router.js"></script>
-<script src="js/keyboard.js"></script>
-<script src="js/app.js"></script>
+<!-- ES modules: app.js imports the rest. Browsers do not run modules from file://, so the inline script below
+     explains how to open the site instead of leaving the page empty. -->
+<script type="module" src="js/app.js"></script>
+<script>
+  if (location.protocol === 'file:') document.getElementById('app').innerHTML = '<section class="card"><h1>Open the site through a web server</h1>'
+    + '<p>Browsers do not run this site from a file. In its folder run <code>python3 -m http.server</code> and open '
+    + 'http://localhost:8000/ in the browser.</p></section>';
+</script>
 </body>
 </html>

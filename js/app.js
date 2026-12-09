@@ -1,41 +1,45 @@
 /* Start-up: load the saved state and the questions, wire the global events, render the first view. */
-(function (CNCT) {
-  'use strict';
-  const { $ } = CNCT.util;
-  const { store, data, ui, router, actions } = CNCT;
+import { $ } from './util.js';
+import { store } from './store.js';
+import { data } from './data.js';
+import * as ui from './ui.js';
+import * as router from './router.js';
+import { actions } from './actions.js';
+import { decorate } from './icons.js';
+import { onKey } from './keyboard.js';
+import { importFile } from './views/settings.js';
 
-  // A saved session that refers to questions no longer in the bank is dropped.
-  function dropInvalidSession() {
-    const s = store.session;
-    const valid = s && (s.kind === 'practice' || s.kind === 'exam') && Array.isArray(s.ids) && s.ids.every((id) => data.byId[id]);
-    if (s && !valid) { store.session = null; store.saveSession(); }
+// A saved session that refers to questions no longer in the bank is dropped.
+function dropInvalidSession() {
+  const s = store.session;
+  const valid = s && (s.kind === 'practice' || s.kind === 'exam') && Array.isArray(s.ids) && s.ids.every((id) => data.byId[id]);
+  if (s && !valid) { store.session = null; store.saveSession(); }
+}
+
+async function start() {
+  store.load();
+  decorate($('.topbar'));
+  ui.applyTheme();
+  try { await data.load(); } catch (e) { data.doc = null; }
+  if (!data.doc) {
+    $('#app').innerHTML = `<section class="card"><h1>Questions not found</h1><p>The question data could not be loaded. Reload the page to try again.</p></section>`;
+    return;
   }
+  dropInvalidSession();
 
-  async function start() {
-    store.load();
-    CNCT.icons.decorate($('.topbar'));
-    ui.applyTheme();
-    try { await data.load(); } catch (e) { data.doc = null; }
-    if (!data.doc) {
-      $('#app').innerHTML = `<section class="card"><h1>Questions not found</h1><p>The question data could not be loaded. Reload the page to try again.</p></section>`;
-      return;
-    }
-    dropInvalidSession();
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-action]');
+    if (!el || el.disabled || !$('#app').contains(el)) return;
+    const handler = actions[el.dataset.action];
+    if (handler) { e.preventDefault(); handler(el); }
+  });
+  document.addEventListener('keydown', onKey);
+  $('#theme').onclick = ui.cycleTheme;
+  $('#import-file').onchange = (e) => { const f = e.target.files[0]; if (f) importFile(f); };
+  window.addEventListener('hashchange', router.render);
+  // Another tab saved progress: reload it so that the two tabs do not overwrite each other.
+  window.addEventListener('storage', (e) => { if (e.key === store.STATE_KEY) store.reloadState(); });
+  router.render();
+}
 
-    document.addEventListener('click', (e) => {
-      const el = e.target.closest('[data-action]');
-      if (!el || el.disabled || !$('#app').contains(el)) return;
-      const handler = actions[el.dataset.action];
-      if (handler) { e.preventDefault(); handler(el); }
-    });
-    document.addEventListener('keydown', CNCT.keyboard.onKey);
-    $('#theme').onclick = ui.cycleTheme;
-    $('#import-file').onchange = (e) => { const f = e.target.files[0]; if (f) CNCT.dataPage.importFile(f); };
-    window.addEventListener('hashchange', router.render);
-    // Another tab saved progress: reload it so that the two tabs do not overwrite each other.
-    window.addEventListener('storage', (e) => { if (e.key === store.STATE_KEY) store.reloadState(); });
-    router.render();
-  }
-
-  start();
-})(window.CNCT = window.CNCT || {});
+start();
