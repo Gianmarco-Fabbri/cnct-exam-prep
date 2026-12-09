@@ -2,7 +2,7 @@
  * Practice: 1–n answer, 0 don't know, Enter next, S flag.
  * Exam simulation: 1–n choose (again to clear), 0 or Backspace clear, Enter or → next, ← previous, D unsure.
  * Summary: Enter goes home. Escape closes a dialog. */
-import { $ } from './util.js';
+import { $ } from './dom.js';
 import { store } from './store.js';
 import * as ui from './ui.js';
 import { actions } from './actions.js';

@@ -1,6 +1,8 @@
 /* Settings page: export, import and reset of the progress, and the settings (theme, labs attended).
  * Also holds the export/import actions used by the home page. */
-import { $, today } from '../util.js';
+import { today } from '../util.js';
+import { $, mount } from '../dom.js';
+import { html } from '../core/html.js';
 import { store } from '../store.js';
 import { data } from '../data.js';
 import * as progress from '../progress.js';
@@ -11,7 +13,7 @@ import { go, render as renderPage } from '../router.js';
 function render() {
   const tried = Object.keys(store.state.questions).filter((id) => progress.attempts(id).length).length;
   const exams = store.state.mockExams.length;
-  $('#app').innerHTML = `<h1>Progress and settings</h1><section class="card"><h2>Progress</h2>
+  mount($('#app'), html`<h1>Progress and settings</h1><section class="card"><h2>Progress</h2>
     <p>${tried} question${tried === 1 ? '' : 's'} tried, ${exams} exam simulation${exams === 1 ? '' : 's'}. They stay in this browser:
       export them to move them to another device or to keep a copy.</p>
     <div class="actions"><button class="btn primary" data-action="export">Export progress (JSON)</button>
@@ -19,7 +21,7 @@ function render() {
     <p class="muted" style="font-size:.88rem">Importing merges the data: attempts already present are not duplicated.</p></section>
     <section class="card"><h2>Settings</h2><div class="fields">
     <label class="field">Theme<select id="s-theme"><option value="auto">Automatic (as the system)</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
-    <label class="field">Labs attended (for the total with the bonus)<select id="s-labs">${[0, 1, 2, 3, 4].map((n) => `<option>${n}</option>`).join('')}</select></label></div></section>`;
+    <label class="field">Labs attended (for the total with the bonus)<select id="s-labs">${[0, 1, 2, 3, 4].map((n) => html`<option>${n}</option>`)}</select></label></div></section>`);
   const settings = store.state.settings;
   $('#s-theme').value = settings.theme;
   $('#s-labs').value = String(settings.labs || 0);

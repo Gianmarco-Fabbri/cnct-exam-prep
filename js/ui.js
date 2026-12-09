@@ -1,20 +1,22 @@
 /* Shared interface pieces: toast messages, the modal dialog, confirmations, file downloads and the light/dark theme. */
-import { $, escapeHtml } from './util.js';
+import { $, mount } from './dom.js';
+import { html } from './core/html.js';
 import { store } from './store.js';
 
+let toastTimer = 0;
 function toast(text) {
   const el = $('#toast');
   el.textContent = text;
   el.hidden = false;
-  clearTimeout(el._timer);
-  el._timer = setTimeout(() => { el.hidden = true; }, 3800);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 3800);
 }
 
-function closeModal() { const m = $('#modal'); m.hidden = true; m.innerHTML = ''; m.onclick = null; }
-// onChoice(value, modalElement) runs when an element with data-modal="value" is clicked.
-function openModal(html, onChoice) {
+function closeModal() { const m = $('#modal'); m.hidden = true; m.textContent = ''; m.onclick = null; }
+// content is an html template; onChoice(value, modalElement) runs when an element with data-modal="value" is clicked.
+function openModal(content, onChoice) {
   const m = $('#modal');
-  m.innerHTML = `<div class="modal-box" role="dialog" aria-modal="true">${html}</div>`;
+  mount(m, html`<div class="modal-box" role="dialog" aria-modal="true">${content}</div>`);
   m.hidden = false;
   m.onclick = (e) => {
     if (e.target === m) { closeModal(); return; }
@@ -27,8 +29,8 @@ function openModal(html, onChoice) {
 const isModalOpen = () => !$('#modal').hidden;
 
 function confirm(text, label, onYes) {
-  openModal(`<p>${escapeHtml(text)}</p><div class="actions"><button class="btn" data-modal="no">Cancel</button>
-    <button class="btn primary" data-modal="yes">${escapeHtml(label)}</button></div>`,
+  openModal(html`<p>${text}</p><div class="actions"><button class="btn" data-modal="no">Cancel</button>
+    <button class="btn primary" data-modal="yes">${label}</button></div>`,
   (choice) => { closeModal(); if (choice === 'yes') onYes(); });
 }
 

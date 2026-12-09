@@ -1,5 +1,6 @@
 /* Start-up: load the saved state and the questions, wire the global events, render the first view. */
-import { $ } from './util.js';
+import { $, mount } from './dom.js';
+import { html } from './core/html.js';
 import { store } from './store.js';
 import { data } from './data.js';
 import * as ui from './ui.js';
@@ -22,7 +23,7 @@ async function start() {
   ui.applyTheme();
   try { await data.load(); } catch (e) { data.doc = null; }
   if (!data.doc) {
-    $('#app').innerHTML = `<section class="card"><h1>Questions not found</h1><p>The question data could not be loaded. Reload the page to try again.</p></section>`;
+    mount($('#app'), html`<section class="card"><h1>Questions not found</h1><p>The question data could not be loaded. Reload the page to try again.</p></section>`);
     return;
   }
   dropInvalidSession();

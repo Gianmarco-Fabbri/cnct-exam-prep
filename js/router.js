@@ -1,5 +1,5 @@
 /* Hash routing: #/path?query picks a view. Every render stops the exam simulation timer; the exam view restarts it. */
-import { $, $$ } from './util.js';
+import { $, $$ } from './dom.js';
 import { store } from './store.js';
 import { data } from './data.js';
 import { actions } from './actions.js';

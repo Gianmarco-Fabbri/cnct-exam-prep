@@ -1,10 +1,5 @@
-/* Small helpers shared by every module: DOM lookup, escaping, shuffling and formatting. */
+/* Small helpers shared by every module: shuffling and formatting. */
 const LOCALE = 'en-GB';
-
-const $ = (selector, root) => (root || document).querySelector(selector);
-const $$ = (selector, root) => Array.from((root || document).querySelectorAll(selector));
-const escapeHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g,
-  (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 function shuffle(list) {
   const a = list.slice();
@@ -23,7 +18,5 @@ function formatClock(seconds) {
   return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
 }
 const today = () => new Date().toISOString().slice(0, 10);
-// Full table header on wide screens, abbreviation on phones.
-const shortOnMobile = (long, short) => `<span class="long">${long}</span><abbr class="short" title="${long}">${short}</abbr>`;
 
-export { $, $$, escapeHtml, shuffle, formatNumber, percent, formatDate, formatClock, today, shortOnMobile };
+export { shuffle, formatNumber, percent, formatDate, formatClock, today };

@@ -1,5 +1,7 @@
 /* Line icons drawn for this site (24×24, stroke only, currentColor), so that no icon font or file is loaded.
- * icon(name) returns the SVG markup; decorate() puts the icon of every [data-icon] element before its text. */
+ * icon(name) returns the SVG as an html template; decorate() puts the icon of every [data-icon] element before its text. */
+import { raw } from './core/html.js';
+import { prepend } from './dom.js';
 const PATHS = {
   home: '<path d="M4 11.5 12 5l8 6.5"/><path d="M6 10v9h12v-9"/><path d="M10 19v-5h4v5"/>',
   units: '<path d="m4 6.5 1.6 1.6L8.5 5"/><path d="m4 12.5 1.6 1.6 2.9-3.1"/><path d="M11.5 7h8.5"/><path d="M11.5 13h8.5"/><path d="M4.5 18.5h.01"/><path d="M11.5 18.5h8.5"/>',
@@ -13,13 +15,13 @@ const PATHS = {
 };
 
 function icon(name) {
-  return `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
-    stroke-linejoin="round" aria-hidden="true" focusable="false">${PATHS[name] || ''}</svg>`;
+  return raw(`<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+    stroke-linejoin="round" aria-hidden="true" focusable="false">${PATHS[name] || ''}</svg>`);
 }
 
 function decorate(root) {
   (root || document).querySelectorAll('[data-icon]').forEach((el) => {
-    if (!el.querySelector('svg.ico')) el.insertAdjacentHTML('afterbegin', icon(el.dataset.icon));
+    if (!el.querySelector('svg.ico')) prepend(el, icon(el.dataset.icon));
   });
 }
 
