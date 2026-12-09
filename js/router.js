@@ -3,6 +3,8 @@ import { $, $$ } from './dom.js';
 import { store } from './store.js';
 import { data } from './data.js';
 import { actions } from './actions.js';
+import { isOpen as practiceIsOpen } from './core/practice.js';
+import { isRunning as examIsRunning, answeredCount } from './core/exam.js';
 import { home } from './views/home.js';
 import * as practice from './views/practice.js';
 import * as exam from './views/exam.js';
@@ -27,13 +29,12 @@ const WIDE = ['/', '/quiz', '/mock'];
 function openSession() {
   const s = store.session;
   if (!s) return null;
-  const open = s.kind === 'exam' ? !s.submitted : s.index < s.ids.length && !s.stopped;
-  if (!open) return null;
+  if (!(s.kind === 'exam' ? examIsRunning(s) : practiceIsOpen(s))) return null;
   return {
     href: s.kind === 'exam' ? '#/mock' : '#/quiz',
     title: data.sessionTitle(s.title),
     where: s.kind === 'exam'
-      ? `exam simulation in progress, ${Object.keys(s.answers).length}/${s.ids.length} answered`
+      ? `exam simulation in progress, ${answeredCount(s)}/${s.ids.length} answered`
       : `question ${s.index + 1} of ${s.ids.length}`,
   };
 }

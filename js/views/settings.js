@@ -1,6 +1,6 @@
 /* Settings page: export, import and reset of the progress, and the settings (theme, labs attended).
  * Also holds the export/import actions used by the home page. */
-import { today } from '../util.js';
+import { today } from '../core/util.js';
 import { $, mount } from '../dom.js';
 import { html } from '../core/html.js';
 import { store } from '../store.js';

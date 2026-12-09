@@ -1,7 +1,4 @@
 /* The question bank: loading data/questions.json and the lookups the views use. */
-// Lab questions (unit 10) count towards the unit the lab belongs to.
-const LAB_UNIT = { 'Lab 1': '03', 'Lab 2': '04', 'Lab 3': '08', 'Lab 4': '08' };
-
 export const data = { doc: null, byId: {} };
 
 const DATA_URL = new URL('../data/questions.json', import.meta.url);
@@ -23,6 +20,5 @@ const sessionTitle = (t) => String(t || '').replace(/^(Random mock exam|Mock exa
 const active = () => data.doc.questions.filter((q) => q.status !== 'removed');
 const unitIds = () => Object.keys(data.doc.units).sort(); // sorted: "10" would otherwise come before "01"
 const unitName = (u) => (data.doc.units[u] ? data.doc.units[u].name : u);
-const mockExamUnit = (q) => (q.unit === '10' ? LAB_UNIT[q.topic.slice(0, 5)] || '10' : q.unit);
 
-Object.assign(data, { load, sessionTitle, active, unitIds, unitName, mockExamUnit });
+Object.assign(data, { load, sessionTitle, active, unitIds, unitName });

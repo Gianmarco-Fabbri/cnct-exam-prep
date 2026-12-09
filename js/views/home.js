@@ -1,5 +1,5 @@
 /* Home page: practice modes, overall progress, progress per unit and the weakest topics. */
-import { formatNumber, percent } from '../util.js';
+import { formatNumber, percent } from '../core/util.js';
 import { $, mount } from '../dom.js';
 import { html } from '../core/html.js';
 import { store } from '../store.js';

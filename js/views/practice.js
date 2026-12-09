@@ -1,9 +1,7 @@
 /* Practice: the setup page (any set of units, how many questions), the question-by-question session with immediate
- * feedback, and the summary.
- * Session: { kind: 'practice', title, ids, index, orders, answers, review, created, stopped }.
- * orders[i] is the shuffled order of the option letters shown for question i; answers[i] is the chosen letter
- * ('?' for "don't know"). In review mode a question goes back in the queue until it is right twice in a row. */
-import { shuffle, percent } from '../util.js';
+ * feedback (its rules are in core/practice.js), and the summary. */
+import { shuffle, percent } from '../core/util.js';
+import * as practice from '../core/practice.js';
 import { $, $$, mount } from '../dom.js';
 import { html } from '../core/html.js';
 import { store } from '../store.js';
@@ -13,16 +11,14 @@ import * as ui from '../ui.js';
 import { actions } from '../actions.js';
 import { go } from '../router.js';
 
-const MAX_REVIEW_QUEUE = 400;
-const MAX_COUNT = 60;
+const { MAX_COUNT } = practice;
 
 // ---------------------------------------------------------------- setup
 // Any set of units; 10, 20 or 30 questions or a custom number up to MAX_COUNT; always in random order.
 function readSetup() {
   const units = $$('input[name="f-units"]:checked').map((el) => el.value);
   const choice = ($('input[name="f-count"]:checked') || {}).value;
-  const custom = Number($('#f-custom').value);
-  const count = choice === 'custom' ? (Number.isInteger(custom) && custom >= 1 && custom <= MAX_COUNT ? custom : null) : Number(choice);
+  const count = practice.parseCount(choice, $('#f-custom').value);
   return { units, count, pool: data.active().filter((q) => units.includes(q.unit)) };
 }
 function updateCount() {
@@ -61,21 +57,18 @@ function setup(params) {
 function startFromSetup() {
   const { units, count, pool } = readSetup();
   if (!units.length || !count) return;
-  const all = units.length === data.unitIds().length;
-  const title = all ? 'All units' : units.length === 1 ? `Unit ${units[0]}` : `Units ${units.join(', ')}`;
-  start(shuffle(pool.map((q) => q.id)).slice(0, count), title);
+  start(shuffle(pool.map((q) => q.id)).slice(0, count), practice.unitsTitle(units, data.unitIds().length));
 }
 const setUnits = (on) => { $$('input[name="f-units"]').forEach((el) => { el.checked = on; }); updateCount(); };
 
 // ---------------------------------------------------------------- session
 function start(ids, title, options, replace) {
   if (!ids.length) { ui.toast('No question matches.'); return; }
-  store.session = { kind: 'practice', title, ids: ids.slice(), index: 0, orders: {}, answers: {}, review: !!(options && options.review), created: Date.now() };
+  store.session = practice.newPractice(ids, title, !!(options && options.review));
   store.saveSession();
   go('#/quiz', replace);
 }
 const session = () => (store.session && store.session.kind === 'practice' ? store.session : null);
-const isOpen = (s) => s && s.index < s.ids.length && !s.stopped;
 
 // After an answer: outcome, correct answer, explanation and the question number, nothing else.
 function feedback(q, answer, showOutcome = true) {
@@ -90,14 +83,14 @@ function feedback(q, answer, showOutcome = true) {
 function quiz() {
   const s = session();
   if (!s) { go('#/', true); return; }
-  if (!isOpen(s)) { go('#/summary', true); return; }
+  if (!practice.isOpen(s)) { go('#/summary', true); return; }
   const i = s.index, id = s.ids[i], q = data.byId[id];
-  if (!s.orders[i]) { s.orders[i] = shuffle(Object.keys(q.options)); store.saveSession(); }
+  if (practice.ensureOrder(s, q)) store.saveSession();
   const order = s.orders[i];
   const answer = s.answers[i];
   const done = answer !== undefined;
-  const answeredCount = Object.keys(s.answers).length;
-  const right = Object.keys(s.answers).filter((k) => s.answers[k] === data.byId[s.ids[k]].answer).length;
+  const tally = practice.outcome(s, data.byId);
+  const answeredCount = tally.positions.length, right = tally.right.length;
   const flagged = progress.isFlagged(id);
   // Session panel: one line and a bar above the question on phones, a column on the right on computers
   // (there also a dot per question: green right, red wrong, yellow "don't know").
@@ -130,33 +123,30 @@ function quiz() {
 
 function answer(letter) {
   const s = session();
-  if (!isOpen(s) || s.answers[s.index] !== undefined) return;
-  const i = s.index, id = s.ids[i];
-  s.answers[i] = letter;
-  progress.addAttempt(id, letter === data.byId[id].answer, s.review ? 'review' : 'practice');
-  if (s.review && progress.needsReview(id) && s.ids.indexOf(id, i + 1) < 0 && s.ids.length < MAX_REVIEW_QUEUE) s.ids.push(id);
+  if (!s) return;
+  const id = practice.currentId(s);
+  const correct = practice.answer(s, data.byId[id], letter);
+  if (correct === null) return;
+  progress.addAttempt(id, correct, s.review ? 'review' : 'practice');
+  practice.requeue(s, progress.needsReview(id));
   store.saveSession();
   quiz();
 }
 function next() {
   const s = session();
-  if (!s || s.answers[s.index] === undefined) return;
-  s.index++;
+  if (!s || !practice.next(s)) return;
   store.saveSession();
   window.scrollTo(0, 0);
   quiz();
 }
-const isAnswered = () => { const s = session(); return !!(s && s.answers[s.index] !== undefined); };
+const isAnswered = () => { const s = session(); return !!s && practice.isAnswered(s); };
 const currentOrder = () => { const s = session(); return (s && s.orders[s.index]) || []; };
 
 // ---------------------------------------------------------------- summary
 function summary() {
   const s = session();
   if (!s) { go('#/', true); return; }
-  const positions = Object.keys(s.answers).map(Number).sort((a, b) => a - b);
-  const right = positions.filter((k) => s.answers[k] === data.byId[s.ids[k]].answer);
-  const wrong = positions.filter((k) => s.answers[k] !== data.byId[s.ids[k]].answer);
-  const wrongIds = Array.from(new Set(wrong.map((k) => s.ids[k])));
+  const { positions, right, wrong, wrongIds } = practice.outcome(s, data.byId);
   s.wrongIds = wrongIds;
   store.saveSession();
   const items = wrongIds.map((id) => {
@@ -185,7 +175,7 @@ Object.assign(actions, {
   'redo-wrong': () => start(shuffle((session() && session().wrongIds) || []), 'Redo the wrong ones'),
   answer: (el) => answer(el.dataset.letter),
   next,
-  stop: () => { const s = session(); if (s) { s.stopped = true; store.saveSession(); } go('#/summary'); },
+  stop: () => { const s = session(); if (s) { practice.stop(s); store.saveSession(); } go('#/summary'); },
   flag: (el) => {
     const on = progress.toggleFlag(el.dataset.id);
     el.classList.toggle('on', on);
@@ -194,6 +184,6 @@ Object.assign(actions, {
   },
 });
 
-const isActive = () => isOpen(session());
+const isActive = () => { const s = session(); return !!s && practice.isOpen(s); };
 
 export { setup, quiz, summary, start, answer, next, feedback, isActive, isAnswered, currentOrder };

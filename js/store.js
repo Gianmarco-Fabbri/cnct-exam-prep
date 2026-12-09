@@ -1,12 +1,12 @@
-/* Persistent state in localStorage: per-question progress, finished exam simulations and settings,
- * plus the session in progress (a practice run or an exam simulation). */
+/* Persistent state in localStorage: the progress (see core/state.js) and the session in progress (a practice run,
+ * core/practice.js, or an exam simulation, core/exam.js). */
 import { toast } from './ui.js';
+import { emptyState, normalize, exportPayload as payload, parseExport, merge as mergeState } from './core/state.js';
 
 const STATE_KEY = 'cnct2026.state.v1';
 const SESSION_KEY = 'cnct2026.session.v1';
-const EXPORT_APP = 'cnct-quiz';
 
-export const store = { state: null, session: null, STATE_KEY, SESSION_KEY };
+export const store = { state: emptyState(), session: null, STATE_KEY, SESSION_KEY };
 
 function read(key) {
   try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : null; } catch (e) { return null; }
@@ -20,20 +20,6 @@ function write(key, value) {
 }
 function remove(key) { try { localStorage.removeItem(key); } catch (e) { /* nothing to do */ } }
 
-// reports: notes on questions saved by an earlier version of the site. Not shown, but kept so that they are not lost.
-function emptyState() {
-  return { version: 1, questions: {}, reports: [], mockExams: [], settings: { theme: 'auto', labs: 0 } };
-}
-function normalize(s) {
-  const v = emptyState();
-  if (!s || typeof s !== 'object') return v;
-  v.questions = s.questions && typeof s.questions === 'object' ? s.questions : {};
-  v.reports = Array.isArray(s.reports) ? s.reports : [];
-  v.mockExams = Array.isArray(s.mockExams) ? s.mockExams : [];
-  v.settings = Object.assign(v.settings, s.settings || {});
-  return v;
-}
-
 function load() {
   store.state = normalize(read(STATE_KEY));
   store.session = read(SESSION_KEY);
@@ -43,32 +29,12 @@ const save = () => write(STATE_KEY, store.state);
 const saveSession = () => (store.session ? write(SESSION_KEY, store.session) : remove(SESSION_KEY));
 function reset() { store.state = emptyState(); store.session = null; save(); saveSession(); }
 
-// ---- export and import
-const exportPayload = (dataVersion) => ({ app: EXPORT_APP, exported: new Date().toISOString(), dataVersion, state: store.state });
-function parseExport(json) {
-  if (json && json.app === EXPORT_APP && json.state && typeof json.state.questions === 'object') return normalize(json.state);
-  return null;
-}
-// Adds the imported data to the current state without duplicating attempts or exam simulations.
+const exportPayload = (dataVersion) => payload(store.state, dataVersion);
+// Adds the imported progress to the current one and saves it; returns the number of attempts added.
 function merge(incoming) {
-  let added = 0;
-  const questions = store.state.questions;
-  Object.keys(incoming.questions).forEach((id) => {
-    const x = incoming.questions[id];
-    if (!x || !Array.isArray(x.attempts)) return;
-    const r = questions[id] || (questions[id] = { attempts: [], flagged: false });
-    const seen = new Set(r.attempts.map((a) => a.join(':')));
-    x.attempts.forEach((a) => { const k = a.join(':'); if (!seen.has(k)) { r.attempts.push(a); seen.add(k); added++; } });
-    r.attempts.sort((p, q) => p[0] - q[0]);
-    r.flagged = r.flagged || !!x.flagged;
-  });
-  const reportKeys = new Set(store.state.reports.map((x) => x.id + ':' + x.t));
-  incoming.reports.forEach((x) => { if (!reportKeys.has(x.id + ':' + x.t)) store.state.reports.push(x); });
-  const examKeys = new Set(store.state.mockExams.map((x) => x.t));
-  incoming.mockExams.forEach((x) => { if (!examKeys.has(x.t)) store.state.mockExams.push(x); });
-  store.state.mockExams.sort((p, q) => p.t - q.t);
+  const added = mergeState(store.state, incoming);
   save();
   return added;
 }
 
-Object.assign(store, { load, reloadState, save, saveSession, reset, emptyState, normalize, exportPayload, parseExport, merge });
+Object.assign(store, { load, reloadState, save, saveSession, reset, exportPayload, parseExport, merge });

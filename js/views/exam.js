@@ -1,14 +1,14 @@
-/* Exam simulation: the setup page with the history, the timed exam and the result with the correction.
- * Session: { kind: 'exam', title, ids, index, orders, answers, doubts, start, duration, submitted, result }.
- * As in the real exam, answers can be changed or cleared until submission and solutions appear only at the end. */
-import { shuffle, formatNumber, formatDate, formatClock } from '../util.js';
+/* Exam simulation: the setup page with the history, the timed exam (its rules are in core/exam.js) and the result
+ * with the correction. */
+import { formatNumber, formatDate, formatClock } from '../core/util.js';
+import * as simulation from '../core/exam.js';
+import { pickExam, labBonus } from '../core/rules.js';
 import { $, mount } from '../dom.js';
 import { html } from '../core/html.js';
 import { store } from '../store.js';
 import { data } from '../data.js';
 import * as progress from '../progress.js';
 import * as ui from '../ui.js';
-import * as mockExam from '../mock-exam.js';
 import { actions } from '../actions.js';
 import { go, current } from '../router.js';
 import { feedback, start as startPractice } from './practice.js';
@@ -22,8 +22,8 @@ let timer = null;
 const stopTimer = () => { clearInterval(timer); timer = null; };
 
 const session = () => (store.session && store.session.kind === 'exam' ? store.session : null);
-const isRunning = () => { const s = session(); return !!(s && !s.submitted); };
-const remainingMs = (s) => s.start + s.duration * 60000 - Date.now();
+const isRunning = () => { const s = session(); return !!s && simulation.isRunning(s); };
+const { remainingMs } = simulation;
 
 // ---------------------------------------------------------------- setup
 function history() {
@@ -47,9 +47,7 @@ function setup() {
 }
 
 function start(ids, title, duration) {
-  const orders = {};
-  ids.forEach((id, k) => { orders[k] = shuffle(Object.keys(data.byId[id].options)); });
-  store.session = { kind: 'exam', title, ids: ids.slice(), index: 0, orders, answers: {}, doubts: {}, start: Date.now(), duration, submitted: false };
+  store.session = simulation.newExam(ids.map((id) => data.byId[id]), title, duration);
   store.saveSession();
   go('#/mock');
 }
@@ -61,7 +59,7 @@ function render() {
   if (s.submitted) { go('#/result', true); return; }
   if (remainingMs(s) <= 0) { submit(true); return; }
   const i = s.index, id = s.ids[i], q = data.byId[id], order = s.orders[i], chosen = s.answers[i];
-  const answered = Object.keys(s.answers).length;
+  const answered = simulation.answeredCount(s);
   // Side column on computers (timer, count, Submit, navigator); on phones the bar sticks at the top and the
   // navigator follows the question (.exam-side is display: contents there).
   const nav = s.ids.map((_, k) => {
@@ -98,26 +96,21 @@ function tick() {
   if (el) { el.textContent = formatClock(ms / 1000); el.classList.toggle('low', ms < LOW_TIME_MS); }
 }
 
-function choose(letter) {
+// Applies a change to the running exam, then saves and redraws it (not when the change returns false).
+function update(change) {
   const s = session();
-  if (!isRunning()) return;
-  if (s.answers[s.index] === letter) delete s.answers[s.index]; else s.answers[s.index] = letter;
+  if (!s || !simulation.isRunning(s) || change(s) === false) return;
   store.saveSession();
   render();
 }
-function clearAnswer() { const s = session(); if (!isRunning()) return; delete s.answers[s.index]; store.saveSession(); render(); }
-function move(k) {
-  const s = session();
-  if (!isRunning() || k < 0 || k >= s.ids.length) return;
-  s.index = k;
-  store.saveSession();
-  render();
-}
-function toggleDoubt() { const s = session(); if (!isRunning()) return; s.doubts[s.index] = !s.doubts[s.index]; store.saveSession(); render(); }
+const choose = (letter) => update((s) => simulation.choose(s, letter));
+const clearAnswer = () => update(simulation.clearAnswer);
+const move = (k) => update((s) => simulation.move(s, k));
+const toggleDoubt = () => update(simulation.toggleDoubt);
 
 function askSubmit() {
   const s = session();
-  const missing = s.ids.length - Object.keys(s.answers).length;
+  const missing = s.ids.length - simulation.answeredCount(s);
   ui.confirm(missing ? `${missing} answers missing: they count 0. Submit anyway?` : 'Submit the exam simulation?', 'Submit', () => submit(false));
 }
 function submit(auto) {
@@ -125,14 +118,8 @@ function submit(auto) {
   const s = session();
   if (!s || s.submitted) return;
   ui.closeModal(); // e.g. the time ran out while the confirmation was open
-  const r = mockExam.score(s.ids, s.answers);
+  store.state.mockExams.push(simulation.finish(s, data.byId, data.doc.exam_format, auto));
   s.ids.forEach((id, k) => { if (s.answers[k]) progress.addAttempt(id, s.answers[k] === data.byId[id].answer, 'exam', false); });
-  r.durationSec = Math.min(s.duration * 60, Math.round((Date.now() - s.start) / 1000));
-  r.auto = !!auto;
-  s.submitted = true;
-  s.result = r;
-  store.state.mockExams.push({ t: Date.now(), title: s.title, score: r.score, correct: r.correct, wrong: r.wrong, blank: r.blank,
-    durationSec: r.durationSec, ids: s.ids, answers: s.ids.map((_, k) => s.answers[k] || null) });
   store.save();
   store.saveSession();
   go('#/result', true);
@@ -145,15 +132,9 @@ function result(params) {
   if (!s || !s.submitted) { go('#/', true); return; }
   const r = s.result, f = data.doc.exam_format, threshold = f.lab_bonus.written_threshold;
   const labs = Number(store.state.settings.labs || 0);
-  const bonus = mockExam.labBonus(r.score, labs);
+  const bonus = labBonus(r.score, labs, f.lab_bonus);
   const showAll = params.get('all') === '1';
-  const perUnit = {};
-  s.ids.forEach((id, k) => {
-    const q = data.byId[id], a = s.answers[k];
-    const u = perUnit[q.unit] || (perUnit[q.unit] = { total: 0, correct: 0, wrong: 0, blank: 0 });
-    u.total++;
-    if (!a) u.blank++; else if (a === q.answer) u.correct++; else u.wrong++;
-  });
+  const perUnit = simulation.byUnit(s, data.byId);
   const unitRows = Object.keys(perUnit).sort().map((u) => {
     const x = perUnit[u];
     return html`<tr><td>${u} ${data.unitName(u)}</td><td class="num">${x.total}</td><td class="num">${x.correct}</td><td class="num">${x.wrong}</td><td class="num">${x.blank}</td></tr>`;
@@ -191,7 +172,10 @@ function result(params) {
 
 // ---------------------------------------------------------------- actions
 Object.assign(actions, {
-  'start-exam': () => start(mockExam.generate($('#prefer-unseen').checked), 'Exam simulation', data.doc.exam_format.duration_min),
+  'start-exam': () => {
+    const isNew = $('#prefer-unseen').checked ? (q) => !progress.attempts(q.id).length : null;
+    start(pickExam(data.active(), isNew), 'Exam simulation', data.doc.exam_format.duration_min);
+  },
   choose: (el) => choose(el.dataset.letter),
   move: (el) => move(Number(el.dataset.to)),
   'clear-answer': clearAnswer,
@@ -199,7 +183,7 @@ Object.assign(actions, {
   'submit-exam': askSubmit,
   'practise-exam-mistakes': () => {
     const s = session();
-    startPractice(s.ids.filter((id, k) => s.answers[k] !== data.byId[id].answer), 'Exam simulation mistakes');
+    startPractice(simulation.mistakes(s, data.byId), 'Exam simulation mistakes');
   },
 });
 

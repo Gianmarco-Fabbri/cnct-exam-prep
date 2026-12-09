@@ -2,6 +2,7 @@
  * An attempt is [timestamp, 1 if correct else 0, mode], with mode 'practice', 'review' or 'exam'. */
 import { store } from './store.js';
 import { data } from './data.js';
+import { needsReview as reviewRule } from './core/rules.js';
 
 const record = (id) => store.state.questions[id] || (store.state.questions[id] = { attempts: [], flagged: false });
 const attempts = (id) => (store.state.questions[id] && store.state.questions[id].attempts) || [];
@@ -12,12 +13,7 @@ function addAttempt(id, correct, mode, save = true) {
   if (save) store.save();
 }
 // A question answered wrongly stays in review until it has been answered correctly twice in a row.
-function needsReview(id) {
-  const a = attempts(id);
-  let lastWrong = -1;
-  a.forEach((x, i) => { if (!x[1]) lastWrong = i; });
-  return lastWrong >= 0 && a.length - 1 - lastWrong < 2;
-}
+const needsReview = (id) => reviewRule(attempts(id));
 const lastCorrect = (id) => { const a = attempts(id); return a.length ? !!a[a.length - 1][1] : null; };
 function toggleFlag(id) { const r = record(id); r.flagged = !r.flagged; store.save(); return r.flagged; }
 
