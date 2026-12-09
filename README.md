@@ -1,4 +1,4 @@
-# CNCT Quiz
+# Quiz prep CNCT
 
 Multiple-choice practice for the written exam of Computer Networks and Cloud Technologies (Politecnico di Torino, 2026/27). Unofficial.
 
