@@ -3,7 +3,10 @@
  * fails, the copy answers. Each file is revalidated with the server (cache: 'no-cache'), never taken from the
  * browser's HTTP cache unchecked: a new version shows at once and the files of two versions never mix.
  * FILES is stored at installation: the local site tests check that it lists exactly the files the site loads. */
-const CACHE = 'cnct-quiz';
+const CACHE = 'cnct-exam-prep';
+// Caches of this site under earlier names. Only these are deleted: the other sites of the same GitHub account share
+// the domain, and so the cache storage.
+const OLD_CACHES = ['cnct-quiz'];
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css', 'data/questions.json',
   'fonts/ibm-plex-mono-500.woff2', 'fonts/ibm-plex-sans-400.woff2', 'fonts/ibm-plex-sans-500.woff2', 'fonts/ibm-plex-sans-600.woff2',
@@ -21,10 +24,10 @@ self.addEventListener('install', (event) => {
     .then(() => self.skipWaiting()));
 });
 
-// Caches with another name (from an older version) go; the new worker takes over the open pages at once.
+// The caches of earlier names go; the new worker takes over the open pages at once.
 self.addEventListener('activate', (event) => {
   event.waitUntil(caches.keys()
-    .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+    .then((keys) => Promise.all(keys.filter((k) => OLD_CACHES.includes(k)).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 

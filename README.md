@@ -2,7 +2,7 @@
 
 Multiple-choice practice for the written exam of Computer Networks and Cloud Technologies (Politecnico di Torino, 2026/27). Unofficial.
 
-**Live:** https://gianmarco-fabbri.github.io/cnct-quiz/
+**Live:** https://gianmarco-fabbri.github.io/cnct-exam-prep/
 
 - **Exam simulation:** 30 random questions weighted by CFU, 70 minutes, exam scoring (+1, −0.33, 0).
 - **Practice** on any set of units, **review of mistakes** and **flagged questions**.

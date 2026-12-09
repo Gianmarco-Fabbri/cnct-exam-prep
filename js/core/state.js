@@ -1,6 +1,7 @@
 /* The saved progress: { version, questions: { id: { attempts, flagged } }, reports, mockExams, settings }.
  * An attempt is [timestamp, 1 if correct else 0, mode]. Checking a stored or imported copy, and merging an export
  * into the current progress. Plain data, no storage: store.js keeps it in localStorage. */
+// Marks an exported progress file. It keeps the site's first name: a new value would refuse the files exported before.
 export const EXPORT_APP = 'cnct-quiz';
 
 // reports: notes on questions saved by an earlier version of the site. Not shown, but kept so that they are not lost.
