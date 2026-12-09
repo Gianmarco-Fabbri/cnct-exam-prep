@@ -78,7 +78,8 @@
   // After an answer: outcome, correct answer, explanation and the question number, nothing else.
   function feedbackHtml(q, answer, showOutcome = true) {
     const correct = answer === q.answer;
-    let h = '<div class="feedback" role="status">';
+    const tone = !showOutcome || answer === '?' ? '' : correct ? ' correct' : ' wrong';
+    let h = `<div class="feedback${tone}" role="status">`;
     if (showOutcome) {
       const label = answer === '?' ? 'No answer' : correct ? '✓ Correct' : '✗ Wrong';
       h += `<div class="outcome ${correct ? 'correct' : 'wrong'}">${label}</div>`;
@@ -96,11 +97,22 @@
     const order = s.orders[i];
     const answer = s.answers[i];
     const done = answer !== undefined;
+    const answeredCount = Object.keys(s.answers).length;
     const right = Object.keys(s.answers).filter((k) => s.answers[k] === data.byId[s.ids[k]].answer).length;
     const flagged = progress.isFlagged(id);
-    let h = `<div class="question-head"><span>${escapeHtml(s.title)} · question ${i + 1} of ${s.ids.length}</span>
-      <span>correct ${right}/${Object.keys(s.answers).length}</span></div>
+    // Session panel: one line and a bar above the question on phones, a column on the right on computers
+    // (there also a dot per question: green right, red wrong, yellow "don't know").
+    let track = '';
+    s.ids.forEach((qid, k) => {
+      const a = s.answers[k];
+      const cls = [a === undefined ? '' : a === '?' ? 'dk' : a === data.byId[qid].answer ? 'ok' : 'ko', k === i ? 'cur' : ''].join(' ').trim();
+      track += `<span${cls ? ` class="${cls}"` : ''}></span>`;
+    });
+    let h = `<div class="quiz-layout"><aside class="quiz-side" aria-label="Session">
+      <div class="question-head"><span><span class="side-title">${escapeHtml(s.title)}</span><span class="sep"> · </span>question ${i + 1} of ${s.ids.length}</span>
+        <span>correct ${right}/${answeredCount}${answeredCount ? ` (${percent(right, answeredCount)}%)` : ''}</span></div>
       <div class="progress"><div style="width:${(100 * i) / s.ids.length}%"></div></div>
+      <div class="desk-only"><div class="track" aria-hidden="true">${track}</div></div></aside>
       <section class="card" id="question" data-id="${escapeHtml(id)}">
       <div class="question-head"><span>${escapeHtml(q.unit)} ${escapeHtml(data.unitName(q.unit))} · ${escapeHtml(q.topic)}</span>
         <button class="flag ${flagged ? 'on' : ''}" data-action="flag" data-id="${escapeHtml(id)}" aria-pressed="${flagged}">${flagged ? '★ Flagged' : '☆ Flag'}</button></div>
@@ -120,7 +132,7 @@
       h += `<div class="actions"><button class="btn primary" data-action="next" id="next">${i + 1 < s.ids.length ? 'Next' : 'Finish'} ⏎</button>
         <button class="btn" data-action="stop">Stop</button></div>`;
     }
-    $('#app').innerHTML = h + '</section>';
+    $('#app').innerHTML = h + '</section></div>';
     if (done) { const fb = $('.feedback'); if (fb && fb.scrollIntoView) fb.scrollIntoView({ block: 'nearest' }); }
   }
 

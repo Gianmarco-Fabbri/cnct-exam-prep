@@ -54,9 +54,21 @@
     if (remainingMs(s) <= 0) { submit(true); return; }
     const i = s.index, id = s.ids[i], q = data.byId[id], order = s.orders[i], chosen = s.answers[i];
     const answered = Object.keys(s.answers).length;
-    let h = `<div class="exam-bar"><span class="timer" id="timer" aria-label="Time left">${formatClock(remainingMs(s) / 1000)}</span>
+    // Side column on computers (timer, count, Submit, navigator); on phones the bar sticks at the top and the
+    // navigator follows the question (.exam-side is display: contents there).
+    let nav = '';
+    s.ids.forEach((_, k) => {
+      const cls = [s.answers[k] ? 'answered' : '', k === i ? 'current' : '', s.doubts[k] ? 'doubt' : ''].join(' ').trim();
+      nav += `<button class="${cls}" data-action="move" data-to="${k}" aria-label="Question ${k + 1}">${k + 1}</button>`;
+    });
+    let h = `<div class="exam-layout"><aside class="exam-side" aria-label="Exam simulation">
+      <div class="exam-bar"><span class="timer" id="timer" aria-label="Time left">${formatClock(remainingMs(s) / 1000)}</span>
       <span class="muted">${answered}/${s.ids.length} answered</span>
+      <div class="progress"><div style="width:${(100 * answered) / s.ids.length}%"></div></div>
       <button class="btn primary small" data-action="submit-exam">Submit</button></div>
+      <section class="card exam-nav"><div class="navigator" aria-label="Go to question">${nav}</div>
+      <div class="legend"><span><i class="answered"></i>answered</span><span><i class="current"></i>current</span><span><i class="doubt"></i>unsure</span></div></section>
+      </aside>
       <section class="card" id="question" data-id="${escapeHtml(id)}"><div class="question-head"><span>Question ${i + 1} of ${s.ids.length}</span>
       <button class="flag ${s.doubts[i] ? 'on' : ''}" data-action="doubt" aria-pressed="${!!s.doubts[i]}">${s.doubts[i] ? '● Unsure' : '○ Unsure'}</button></div>
       <div class="stem">${escapeHtml(q.text)}</div><div class="options">`;
@@ -67,13 +79,8 @@
     h += `</div><div class="actions"><button class="btn" data-action="move" data-to="${i - 1}" ${i === 0 ? 'disabled' : ''}>← Previous</button>
       <button class="btn" data-action="clear-answer" ${chosen ? '' : 'disabled'}>Clear answer</button>
       <button class="btn primary" data-action="move" data-to="${i + 1}" ${i + 1 >= s.ids.length ? 'disabled' : ''}>Next →</button></div>
-      <div class="navigator" aria-label="Go to question">`;
-    s.ids.forEach((_, k) => {
-      const cls = [s.answers[k] ? 'answered' : '', k === i ? 'current' : '', s.doubts[k] ? 'doubt' : ''].join(' ').trim();
-      h += `<button class="${cls}" data-action="move" data-to="${k}" aria-label="Question ${k + 1}">${k + 1}</button>`;
-    });
-    h += `</div><p class="shortcuts"><kbd>1</kbd>–<kbd>${order.length}</kbd> choose (again to clear) · <kbd>0</kbd> clear · <kbd>Enter</kbd>/<kbd>→</kbd> next ·
-      <kbd>←</kbd> previous · <kbd>D</kbd> unsure</p></section>`;
+      <p class="shortcuts"><kbd>1</kbd>–<kbd>${order.length}</kbd> choose (again to clear) · <kbd>0</kbd> clear · <kbd>Enter</kbd>/<kbd>→</kbd> next ·
+      <kbd>←</kbd> previous · <kbd>D</kbd> unsure</p></section></div>`;
     $('#app').innerHTML = h;
     stopTimer();
     timer = setInterval(tick, 500);

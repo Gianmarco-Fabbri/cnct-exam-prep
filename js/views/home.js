@@ -3,26 +3,25 @@
   'use strict';
   const { $, escapeHtml, formatNumber, percent } = CNCT.util;
   const { store, data, progress } = CNCT;
+  const { icon } = CNCT.icons;
 
   const barClass = (p) => (p >= 70 ? 'bar-good' : p >= 50 ? 'bar-mid' : 'bar-bad');
 
+  // A practice mode: a button with a tinted icon, a title and one line of description.
+  const modeHtml = (attrs, iconName, tint, title, desc) => `<button class="mode" ${attrs}>
+    <span class="mode-icon ${tint}">${icon(iconName)}</span><span><strong>${title}</strong><span class="mode-desc">${desc}</span></span></button>`;
+
   function resumeHtml() {
-    const s = store.session;
-    if (!s) return '';
-    const open = s.kind === 'exam' ? !s.submitted : s.index < s.ids.length && !s.stopped;
+    const open = CNCT.router.openSession();
     if (!open) return '';
-    const href = s.kind === 'exam' ? '#/mock' : '#/quiz';
-    const where = s.kind === 'exam'
-      ? `exam simulation in progress, ${Object.keys(s.answers).length}/${s.ids.length} answered`
-      : `question ${s.index + 1} of ${s.ids.length}`;
-    return `<button class="mode resume" data-action="go" data-href="${href}"><strong>Resume: ${escapeHtml(data.sessionTitle(s.title))}</strong>
-      <span>${escapeHtml(where)}</span></button><div class="spacer"></div>`;
+    return `<button class="mode resume" data-action="go" data-href="${open.href}"><span class="mode-icon">${icon('play')}</span>
+      <span><strong>Resume: ${escapeHtml(open.title)}</strong><span class="mode-desc">${escapeHtml(open.where)}</span></span></button>`;
   }
 
   function unitTableHtml() {
     const stats = progress.unitStats();
     let h = `<div class="scroll" style="margin-top:14px"><table class="table" id="unit-table"><thead><tr><th>Unit</th>
-      <th class="num">Questions</th><th class="num">Tried</th><th class="num">Correct</th><th style="width:28%">&nbsp;</th></tr></thead><tbody>`;
+      <th class="num">Questions</th><th class="num">Tried</th><th class="num">Correct</th><th style="width:20%">&nbsp;</th></tr></thead><tbody>`;
     data.unitIds().forEach((u) => {
       const s = stats[u];
       const p = percent(s.correct, s.tried);
@@ -57,27 +56,31 @@
     const best = exams.length ? Math.max(...exams.map((e) => e.score)) : null;
     const f = data.doc.exam_format;
 
-    $('#app').innerHTML = resumeHtml() + `<h1>Practise for the CNCT written exam</h1>
-      <p class="muted">${f.questions} questions, +${formatNumber(f.correct, 0)} correct, ${formatNumber(f.wrong)} wrong, 0 blank.
+    // Two columns on computers: modes, weakest topics and data on the left; progress on the right.
+    $('#app').innerHTML = `<div class="split"><div class="split-main">
+      <h1>Practise for the CNCT written exam</h1>
+      <p class="intro">${f.questions} questions, +${formatNumber(f.correct, 0)} correct, ${formatNumber(f.wrong)} wrong, 0 blank.
         1 h 10 min time.</p>
+      ${resumeHtml()}
       <div class="mode-grid">
-        <button class="mode" data-action="go" data-href="#/practice"><strong>By unit</strong><span>Choose the units and how many questions</span></button>
-        <button class="mode" data-action="go" data-href="#/exam"><strong>Exam simulation</strong><span>30 questions weighted by CFU, timer and real scoring</span></button>
-        <button class="mode" data-action="start-review" ${toReview ? '' : 'disabled'}><strong>Review mistakes (${toReview})</strong><span>A question leaves the review once you get it right twice in a row</span></button>
-        <button class="mode" data-action="start-flagged" ${flagged ? '' : 'disabled'}><strong>Flagged questions (${flagged})</strong><span>The ones you flagged with ☆</span></button>
+        ${modeHtml('data-action="go" data-href="#/practice"', 'units', 'teal', 'By unit', 'Choose the units and how many questions')}
+        ${modeHtml('data-action="go" data-href="#/exam"', 'clock', '', 'Exam simulation', '30 questions weighted by CFU, timer and real scoring')}
+        ${modeHtml(`data-action="start-review" ${toReview ? '' : 'disabled'}`, 'review', 'coral', `Review mistakes (${toReview})`, 'A question leaves the review once you get it right twice in a row')}
+        ${modeHtml(`data-action="start-flagged" ${flagged ? '' : 'disabled'}`, 'star', 'amber', `Flagged questions (${flagged})`, 'The ones you flagged with ☆')}
       </div>
-      <section class="card"><h2>Your progress</h2><div class="stats">
+      <section class="card after-progress"><h2>Weakest topics</h2>${weakestTopicsHtml()}</section>
+      <section class="card after-progress"><h2>Data</h2><p class="muted">Your progress stays in this browser. Export it to move it to another device or to keep a copy.</p>
+        <div class="actions"><button class="btn" data-action="export">Export progress</button><button class="btn" data-action="import">Import progress</button>
+        <button class="btn" data-action="go" data-href="#/data">Settings</button></div></section>
+      <footer class="page-footer after-progress">Keys: <kbd>1</kbd>–<kbd>4</kbd> answer ·
+        <kbd>0</kbd> don't know · <kbd>Enter</kbd> next · <kbd>S</kbd> flag</footer>
+      </div><div class="split-side">
+      <section class="card" id="progress-card"><h2>Your progress</h2><div class="stats">
         <div class="stat"><b>${tried}/${qs.length}</b><span>questions tried</span></div>
         <div class="stat"><b>${tried ? percent(rightAtLast, tried) + '%' : '—'}</b><span>correct at the last attempt</span></div>
         <div class="stat"><b>${toReview}</b><span>to review</span></div>
         <div class="stat"><b>${exams.length ? formatNumber(exams[exams.length - 1].score) : '—'}</b><span>last exam simulation${best !== null ? ' (best ' + formatNumber(best) + ')' : ''}</span></div>
-      </div>${unitTableHtml()}</section>
-      <section class="card"><h2>Weakest topics</h2>${weakestTopicsHtml()}</section>
-      <section class="card"><h2>Data</h2><p class="muted">Your progress stays in this browser. Export it to move it to another device or to keep a copy.</p>
-        <div class="actions"><button class="btn" data-action="export">Export progress</button><button class="btn" data-action="import">Import progress</button>
-        <button class="btn" data-action="go" data-href="#/data">Settings</button></div></section>
-      <footer class="page-footer">Keys: <kbd>1</kbd>–<kbd>4</kbd> answer ·
-        <kbd>0</kbd> don't know · <kbd>Enter</kbd> next · <kbd>S</kbd> flag</footer>`;
+      </div>${unitTableHtml()}</section></div></div>`;
   }
 
   CNCT.views = CNCT.views || {};

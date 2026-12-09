@@ -13,6 +13,7 @@
 
   async function start() {
     store.load();
+    CNCT.icons.decorate($('.topbar'));
     ui.applyTheme();
     try { await data.load(); } catch (e) { data.doc = null; }
     if (!data.doc) {
