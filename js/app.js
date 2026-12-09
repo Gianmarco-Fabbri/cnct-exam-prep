@@ -44,3 +44,8 @@ async function start() {
 }
 
 start();
+
+// Offline use and installation as an app: the service worker (sw.js) keeps a copy of the site's files.
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register(new URL('../sw.js', import.meta.url)).catch(() => { /* the site works without it */ });
+}
