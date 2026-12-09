@@ -16,12 +16,14 @@ function current() {
   return { path, params: new URLSearchParams(query || '') };
 }
 
+/** @type {Record<string, (params: URLSearchParams) => void>} */
 const ROUTES = {
   '/': home, '/practice': practice.setup, '/quiz': practice.quiz, '/summary': practice.summary,
   '/exam': exam.setup, '/mock': exam.render, '/result': exam.result, '/data': settings.render,
 };
 
 // Menu section of each page, and the pages that use the full width (two columns on computers).
+/** @type {Record<string, string>} */
 const SECTION = { '/quiz': '/practice', '/summary': '/practice', '/mock': '/exam', '/result': '/exam' };
 const WIDE = ['/', '/quiz', '/mock'];
 
@@ -40,14 +42,15 @@ function openSession() {
 }
 
 // Top bar and page width: active section, Resume link (hidden on the session's own page), narrow pages.
+/** @param {string} path */
 function updateChrome(path) {
   const section = SECTION[path] || path;
   $$('.menu a[data-section]').forEach((a) => a.classList.toggle('active', a.dataset.section === section));
   $('#app').classList.toggle('narrow', !WIDE.includes(path));
-  const link = $('#resume'), open = openSession();
+  const link = /** @type {HTMLAnchorElement} */ ($('#resume')), open = openSession();
   const show = !!open && open.href !== '#' + path;
   link.hidden = !show;
-  if (show) { link.href = open.href; link.title = `Resume: ${open.title}, ${open.where}`; }
+  if (open && show) { link.href = open.href; link.title = `Resume: ${open.title}, ${open.where}`; }
 }
 
 function render() {
@@ -63,11 +66,12 @@ function render() {
 }
 
 // replace: change the address without adding a history entry (used for redirects).
+/** @param {string} hash @param {boolean} [replace] */
 function go(hash, replace) {
   if (location.hash === hash) { render(); return; }
   if (replace) { history.replaceState(null, '', hash); render(); } else location.hash = hash;
 }
 
-actions.go = (el) => go(el.dataset.href);
+actions.go = (el) => go(el.dataset.href || '#/');
 
 export { current, render, go, openSession };

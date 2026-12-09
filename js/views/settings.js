@@ -1,7 +1,7 @@
 /* Settings page: export, import and reset of the progress, and the settings (theme, labs attended).
  * Also holds the export/import actions used by the home page. */
 import { today } from '../core/util.js';
-import { $, mount } from '../dom.js';
+import { $, input, select, mount } from '../dom.js';
 import { html } from '../core/html.js';
 import { store } from '../store.js';
 import { data } from '../data.js';
@@ -23,16 +23,18 @@ function render() {
     <label class="field">Theme<select id="s-theme"><option value="auto">Automatic (as the system)</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
     <label class="field">Labs attended (for the total with the bonus)<select id="s-labs">${[0, 1, 2, 3, 4].map((n) => html`<option>${n}</option>`)}</select></label></div></section>`);
   const settings = store.state.settings;
-  $('#s-theme').value = settings.theme;
-  $('#s-labs').value = String(settings.labs || 0);
-  $('#s-theme').onchange = (e) => { settings.theme = e.target.value; store.save(); ui.applyTheme(); };
-  $('#s-labs').onchange = (e) => { settings.labs = Number(e.target.value); store.save(); };
+  const theme = select('#s-theme'), labs = select('#s-labs');
+  theme.value = settings.theme;
+  labs.value = String(settings.labs || 0);
+  theme.onchange = () => { settings.theme = /** @type {Theme} */ (theme.value); store.save(); ui.applyTheme(); };
+  labs.onchange = () => { settings.labs = Number(labs.value); store.save(); };
 }
 
 function exportProgress() {
   ui.download(`cnct-progress-${today()}.json`, store.exportPayload(data.doc.version));
   ui.toast('Progress exported.');
 }
+/** @param {File} file */
 function importFile(file) {
   file.text().then((text) => {
     let json;
@@ -47,7 +49,7 @@ function importFile(file) {
 
 Object.assign(actions, {
   export: exportProgress,
-  import: () => { const input = $('#import-file'); input.value = ''; input.click(); },
+  import: () => { const picker = input('#import-file'); picker.value = ''; picker.click(); },
   reset: () => ui.confirm('Delete all the progress and exam simulations saved in this browser? Export them first if you want a copy.', 'Reset', () => {
     store.reset();
     ui.applyTheme();

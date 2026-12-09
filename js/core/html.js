@@ -9,9 +9,12 @@ export class Html {
   toString() { return this.text; }
 }
 
+/** @type {Record<string, string>} */
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+/** @param {unknown} value */
 export const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (c) => ESCAPES[c]);
 
+/** @param {Content} value @returns {string} */
 function piece(value) {
   if (value == null || value === false) return '';
   if (value instanceof Html) return value.text;
@@ -19,6 +22,7 @@ function piece(value) {
   return escapeHtml(value);
 }
 
+/** @param {TemplateStringsArray} strings @param {Content[]} values */
 export function html(strings, ...values) {
   let out = strings[0];
   values.forEach((value, i) => { out += piece(value) + strings[i + 1]; });
@@ -26,4 +30,5 @@ export function html(strings, ...values) {
 }
 
 // Markup trusted as it is: fixed strings of the site, never question data.
+/** @param {string} text */
 export const raw = (text) => new Html(String(text));

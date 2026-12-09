@@ -3,7 +3,7 @@
 import { formatNumber, formatDate, formatClock } from '../core/util.js';
 import * as simulation from '../core/exam.js';
 import { pickExam, labBonus } from '../core/rules.js';
-import { $, mount } from '../dom.js';
+import { $, input, select, mount } from '../dom.js';
 import { html } from '../core/html.js';
 import { store } from '../store.js';
 import { data } from '../data.js';
@@ -16,10 +16,12 @@ import { feedback, start as startPractice } from './practice.js';
 const LOW_TIME_MS = 5 * 60000;
 
 // Full table header on wide screens, abbreviation on phones.
+/** @param {string} long @param {string} short */
 const shortOnMobile = (long, short) => html`<span class="long">${long}</span><abbr class="short" title="${long}">${short}</abbr>`;
 
-let timer = null;
-const stopTimer = () => { clearInterval(timer); timer = null; };
+/** @type {number | undefined} */
+let timer;
+const stopTimer = () => { clearInterval(timer); timer = undefined; };
 
 const session = () => (store.session && store.session.kind === 'exam' ? store.session : null);
 const isRunning = () => { const s = session(); return !!s && simulation.isRunning(s); };
@@ -46,6 +48,7 @@ function setup() {
     <div class="actions"><button class="btn primary" data-action="start-exam" id="start-exam">Start the exam simulation</button></div></section>${history()}`);
 }
 
+/** @param {string[]} ids @param {string} title @param {number} duration minutes */
 function start(ids, title, duration) {
   store.session = simulation.newExam(ids.map((id) => data.byId[id]), title, duration);
   store.saveSession();
@@ -97,22 +100,27 @@ function tick() {
 }
 
 // Applies a change to the running exam, then saves and redraws it (not when the change returns false).
+/** @param {(s: ExamSession) => boolean | void} change */
 function update(change) {
   const s = session();
   if (!s || !simulation.isRunning(s) || change(s) === false) return;
   store.saveSession();
   render();
 }
+/** @param {Letter} letter */
 const choose = (letter) => update((s) => simulation.choose(s, letter));
 const clearAnswer = () => update(simulation.clearAnswer);
+/** @param {number} k */
 const move = (k) => update((s) => simulation.move(s, k));
 const toggleDoubt = () => update(simulation.toggleDoubt);
 
 function askSubmit() {
   const s = session();
+  if (!s) return;
   const missing = s.ids.length - simulation.answeredCount(s);
   ui.confirm(missing ? `${missing} answers missing: they count 0. Submit anyway?` : 'Submit the exam simulation?', 'Submit', () => submit(false));
 }
+/** @param {boolean} auto true when the time ran out */
 function submit(auto) {
   stopTimer();
   const s = session();
@@ -127,9 +135,10 @@ function submit(auto) {
 }
 
 // ---------------------------------------------------------------- result
+/** @param {URLSearchParams} params */
 function result(params) {
   const s = session();
-  if (!s || !s.submitted) { go('#/', true); return; }
+  if (!s || !s.submitted || !s.result) { go('#/', true); return; }
   const r = s.result, f = data.doc.exam_format, threshold = f.lab_bonus.written_threshold;
   const labs = Number(store.state.settings.labs || 0);
   const bonus = labBonus(r.score, labs, f.lab_bonus);
@@ -167,24 +176,26 @@ function result(params) {
     <section class="card"><div class="question-head"><h2 style="margin:0">Correction</h2>
       <a href="#/result${showAll ? '' : '?all=1'}">${showAll ? 'Mistakes and blanks only' : 'Show all'}</a></div>
     ${items}${!showAll && !mistakes && html`<p>All correct.</p>`}</section>`);
-  $('#labs').onchange = (e) => { store.state.settings.labs = Number(e.target.value); store.save(); result(current().params); };
+  const labsSelect = select('#labs');
+  labsSelect.onchange = () => { store.state.settings.labs = Number(labsSelect.value); store.save(); result(current().params); };
 }
 
 // ---------------------------------------------------------------- actions
-Object.assign(actions, {
+Object.assign(actions, /** @type {Record<string, Action>} */ ({
   'start-exam': () => {
-    const isNew = $('#prefer-unseen').checked ? (q) => !progress.attempts(q.id).length : null;
+    /** @type {((q: Question) => boolean) | null} */
+    const isNew = input('#prefer-unseen').checked ? (q) => !progress.attempts(q.id).length : null;
     start(pickExam(data.active(), isNew), 'Exam simulation', data.doc.exam_format.duration_min);
   },
-  choose: (el) => choose(el.dataset.letter),
+  choose: (el) => choose(el.dataset.letter || ''),
   move: (el) => move(Number(el.dataset.to)),
   'clear-answer': clearAnswer,
   doubt: toggleDoubt,
   'submit-exam': askSubmit,
   'practise-exam-mistakes': () => {
     const s = session();
-    startPractice(simulation.mistakes(s, data.byId), 'Exam simulation mistakes');
+    if (s) startPractice(simulation.mistakes(s, data.byId), 'Exam simulation mistakes');
   },
-});
+}));
 
 export { setup, render, result, start, submit, choose, clearAnswer, move, toggleDoubt, stopTimer, isRunning, session };

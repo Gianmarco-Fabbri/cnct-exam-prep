@@ -4,11 +4,13 @@
 export const EXPORT_APP = 'cnct-quiz';
 
 // reports: notes on questions saved by an earlier version of the site. Not shown, but kept so that they are not lost.
+/** @returns {State} */
 export function emptyState() {
   return { version: 1, questions: {}, reports: [], mockExams: [], settings: { theme: 'auto', labs: 0 } };
 }
 
 // A valid state from whatever was stored: missing or broken parts become empty.
+/** @param {any} s @returns {State} */
 export function normalize(s) {
   const v = emptyState();
   if (!s || typeof s !== 'object') return v;
@@ -19,10 +21,12 @@ export function normalize(s) {
   return v;
 }
 
+/** @param {State} state @param {string} dataVersion @param {Date} [now] @returns {ExportFile} */
 export const exportPayload = (state, dataVersion, now = new Date()) =>
   ({ app: EXPORT_APP, exported: now.toISOString(), dataVersion, state });
 
 // The state inside an exported file, or null if the file is not an export of this site.
+/** @param {any} json @returns {State | null} */
 export function parseExport(json) {
   if (json && json.app === EXPORT_APP && json.state && typeof json.state.questions === 'object') return normalize(json.state);
   return null;
@@ -30,6 +34,7 @@ export function parseExport(json) {
 
 // Adds an imported state to the current one without duplicating attempts or exam simulations; returns the number of
 // attempts added. Flags are kept if set on either side.
+/** @param {State} state @param {State} incoming */
 export function merge(state, incoming) {
   let added = 0;
   const questions = state.questions;

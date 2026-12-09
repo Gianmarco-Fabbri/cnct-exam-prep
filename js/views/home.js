@@ -8,9 +8,12 @@ import * as progress from '../progress.js';
 import { icon } from '../icons.js';
 import { openSession } from '../router.js';
 
+/** @param {number} p */
 const barClass = (p) => (p >= 70 ? 'bar-good' : p >= 50 ? 'bar-mid' : 'bar-bad');
 
 // A practice mode: a button with a tinted icon, a title and one line of description.
+/** @typedef {{ action: string, href?: string, disabled?: boolean, iconName: string, tint?: string, title: string, desc: string }} Mode */
+/** @param {Mode} mode */
 function modeButton({ action, href = '', disabled = false, iconName, tint = '', title, desc }) {
   return html`<button class="mode" data-action="${action}" ${href && html`data-href="${href}"`} ${disabled && 'disabled'}>
     <span class="mode-icon ${tint}">${icon(iconName)}</span><span><strong>${title}</strong><span class="mode-desc">${desc}</span></span></button>`;

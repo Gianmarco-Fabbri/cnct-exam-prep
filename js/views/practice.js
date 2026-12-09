@@ -2,7 +2,7 @@
  * feedback (its rules are in core/practice.js), and the summary. */
 import { shuffle, percent } from '../core/util.js';
 import * as practice from '../core/practice.js';
-import { $, $$, mount } from '../dom.js';
+import { $, $$, input, inputs, button, mount } from '../dom.js';
 import { html } from '../core/html.js';
 import { store } from '../store.js';
 import { data } from '../data.js';
@@ -16,9 +16,9 @@ const { MAX_COUNT } = practice;
 // ---------------------------------------------------------------- setup
 // Any set of units; 10, 20 or 30 questions or a custom number up to MAX_COUNT; always in random order.
 function readSetup() {
-  const units = $$('input[name="f-units"]:checked').map((el) => el.value);
-  const choice = ($('input[name="f-count"]:checked') || {}).value;
-  const count = practice.parseCount(choice, $('#f-custom').value);
+  const units = inputs('input[name="f-units"]:checked').map((el) => el.value);
+  const [checked] = inputs('input[name="f-count"]:checked');
+  const count = practice.parseCount(checked ? checked.value : '', input('#f-custom').value);
   return { units, count, pool: data.active().filter((q) => units.includes(q.unit)) };
 }
 function updateCount() {
@@ -28,9 +28,10 @@ function updateCount() {
   else if (!count) message = `Enter a number from 1 to ${MAX_COUNT}.`;
   else message = `${pool.length} questions in the chosen units; you will get ${Math.min(count, pool.length)}, in random order.`;
   $('#f-matches').textContent = message;
-  $('#f-start').disabled = !units.length || !count || !pool.length;
+  button('#f-start').disabled = !units.length || !count || !pool.length;
 }
 // #/practice?unit=03 (from the unit table of the home page) starts with that unit only; otherwise all are checked.
+/** @param {URLSearchParams} params */
 function setup(params) {
   const chosen = (params.get('unit') || '').split(',').filter((u) => data.doc.units[u]);
   const units = data.unitIds().map((u) => {
@@ -50,7 +51,7 @@ function setup(params) {
     <div class="actions"><button class="btn primary" data-action="start-practice" id="f-start">Start</button></div></section>`);
   $$('input[name="f-units"], input[name="f-count"]').forEach((el) => { el.onchange = updateCount; });
   const custom = $('#f-custom');
-  custom.onfocus = () => { $('input[name="f-count"][value="custom"]').checked = true; updateCount(); };
+  custom.onfocus = () => { input('input[name="f-count"][value="custom"]').checked = true; updateCount(); };
   custom.oninput = updateCount;
   updateCount();
 }
@@ -59,9 +60,11 @@ function startFromSetup() {
   if (!units.length || !count) return;
   start(shuffle(pool.map((q) => q.id)).slice(0, count), practice.unitsTitle(units, data.unitIds().length));
 }
-const setUnits = (on) => { $$('input[name="f-units"]').forEach((el) => { el.checked = on; }); updateCount(); };
+/** @param {boolean} on */
+const setUnits = (on) => { inputs('input[name="f-units"]').forEach((el) => { el.checked = on; }); updateCount(); };
 
 // ---------------------------------------------------------------- session
+/** @param {string[]} ids @param {string} title @param {{ review?: boolean }} [options] @param {boolean} [replace] */
 function start(ids, title, options, replace) {
   if (!ids.length) { ui.toast('No question matches.'); return; }
   store.session = practice.newPractice(ids, title, !!(options && options.review));
@@ -71,6 +74,7 @@ function start(ids, title, options, replace) {
 const session = () => (store.session && store.session.kind === 'practice' ? store.session : null);
 
 // After an answer: outcome, correct answer, explanation and the question number, nothing else.
+/** @param {Question} q @param {Letter} answer @param {boolean} [showOutcome] */
 function feedback(q, answer, showOutcome = true) {
   const correct = answer === q.answer;
   const tone = !showOutcome || answer === '?' ? '' : correct ? ' correct' : ' wrong';
@@ -121,6 +125,7 @@ function quiz() {
   if (done) { const fb = $('.feedback'); if (fb && fb.scrollIntoView) fb.scrollIntoView({ block: 'nearest' }); }
 }
 
+/** @param {Letter} letter */
 function answer(letter) {
   const s = session();
   if (!s) return;
@@ -165,24 +170,25 @@ function summary() {
 }
 
 // ---------------------------------------------------------------- actions
+/** @param {(q: Question) => boolean} pred */
 const idsWhere = (pred) => shuffle(data.active().filter(pred).map((q) => q.id));
-Object.assign(actions, {
+Object.assign(actions, /** @type {Record<string, Action>} */ ({
   'start-practice': startFromSetup,
   'units-all': () => setUnits(true),
   'units-none': () => setUnits(false),
   'start-review': () => start(idsWhere((q) => progress.needsReview(q.id)), 'Review mistakes', { review: true }),
   'start-flagged': () => start(idsWhere((q) => progress.isFlagged(q.id)), 'Flagged questions'),
-  'redo-wrong': () => start(shuffle((session() && session().wrongIds) || []), 'Redo the wrong ones'),
-  answer: (el) => answer(el.dataset.letter),
+  'redo-wrong': () => { const s = session(); start(shuffle((s && s.wrongIds) || []), 'Redo the wrong ones'); },
+  answer: (el) => answer(el.dataset.letter || ''),
   next,
   stop: () => { const s = session(); if (s) { practice.stop(s); store.saveSession(); } go('#/summary'); },
   flag: (el) => {
-    const on = progress.toggleFlag(el.dataset.id);
+    const on = progress.toggleFlag(el.dataset.id || '');
     el.classList.toggle('on', on);
-    el.setAttribute('aria-pressed', on);
+    el.setAttribute('aria-pressed', String(on));
     el.textContent = on ? '★ Flagged' : '☆ Flag';
   },
-});
+}));
 
 const isActive = () => { const s = session(); return !!s && practice.isOpen(s); };
 

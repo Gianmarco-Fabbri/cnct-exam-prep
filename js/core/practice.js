@@ -8,14 +8,19 @@ import { shuffle } from './util.js';
 export const MAX_COUNT = 60; // largest custom number of questions
 export const MAX_REVIEW_QUEUE = 400; // a review session never grows past this
 
+/** @param {string[]} ids @param {string} title @param {boolean} [review] @param {number} [now] @returns {PracticeSession} */
 export function newPractice(ids, title, review = false, now = Date.now()) {
   return { kind: 'practice', title, ids: ids.slice(), index: 0, orders: {}, answers: {}, review, created: now };
 }
+/** @param {PracticeSession} s */
 export const isOpen = (s) => s.index < s.ids.length && !s.stopped;
+/** @param {PracticeSession} s */
 export const currentId = (s) => s.ids[s.index];
+/** @param {PracticeSession} s */
 export const isAnswered = (s) => s.answers[s.index] !== undefined;
 
 // The option order of the current question is drawn the first time it is shown. Returns true when drawn now.
+/** @param {PracticeSession} s @param {Question} q */
 export function ensureOrder(s, q) {
   if (s.orders[s.index]) return false;
   s.orders[s.index] = shuffle(Object.keys(q.options));
@@ -23,6 +28,7 @@ export function ensureOrder(s, q) {
 }
 
 // Records the answer to the current question q and returns whether it is right; null if there is nothing to answer.
+/** @param {PracticeSession} s @param {Question} q @param {Letter} letter @returns {boolean | null} */
 export function answer(s, q, letter) {
   if (!isOpen(s) || isAnswered(s)) return null;
   s.answers[s.index] = letter;
@@ -30,19 +36,23 @@ export function answer(s, q, letter) {
 }
 
 // Review mode: the current question goes again at the end of the queue if it is still to review and not queued yet.
+/** @param {PracticeSession} s @param {boolean} stillToReview */
 export function requeue(s, stillToReview) {
   const id = currentId(s);
   if (s.review && stillToReview && s.ids.indexOf(id, s.index + 1) < 0 && s.ids.length < MAX_REVIEW_QUEUE) s.ids.push(id);
 }
 
+/** @param {PracticeSession} s */
 export function next(s) {
   if (!isAnswered(s)) return false;
   s.index++;
   return true;
 }
+/** @param {PracticeSession} s */
 export function stop(s) { s.stopped = true; }
 
 // The answers so far by position: right, wrong (wrong or "don't know"), and the ids of the wrong ones without repeats.
+/** @param {PracticeSession} s @param {Record<string, Question>} byId */
 export function outcome(s, byId) {
   const positions = Object.keys(s.answers).map(Number).sort((a, b) => a - b);
   const right = positions.filter((k) => s.answers[k] === byId[s.ids[k]].answer);
@@ -51,6 +61,7 @@ export function outcome(s, byId) {
 }
 
 // How many questions the setup asks for: 10, 20, 30, or a custom whole number from 1 to MAX_COUNT; null if not valid.
+/** @param {string} choice @param {string} custom @returns {number | null} */
 export function parseCount(choice, custom) {
   if (choice !== 'custom') return Number(choice) || null;
   const n = Number(custom);
@@ -58,6 +69,7 @@ export function parseCount(choice, custom) {
 }
 
 // "All units", "Unit 03" or "Units 02, 05".
+/** @param {string[]} units @param {number} unitCount */
 export function unitsTitle(units, unitCount) {
   if (units.length === unitCount) return 'All units';
   return units.length === 1 ? `Unit ${units[0]}` : `Units ${units.join(', ')}`;
